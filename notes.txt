@@ -1,0 +1,561 @@
+
+========================================
+       PTHREADS & SYNCHRONIZATION
+              LAB CHEAT SHEET
+========================================
+
+
+1. HEADER FILES
+----------------------------------------
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <pthread.h>
+#include <semaphore.h>
+#include <unistd.h>     // usleep()
+
+// Only if using errno / EINTR:
+#include <errno.h>
+
+
+2. THREADS
+----------------------------------------
+
+THREAD FUNCTION:
+
+void* worker(void* arg) {
+    int id = *(int*)arg;
+
+    printf("Thread %d is running\n", id);
+
+    return NULL;
+}
+
+
+CREATE AND JOIN THREADS:
+
+#define N 4
+
+pthread_t threads[N];
+int ids[N];
+
+// Create threads
+for (int i = 0; i < N; i++) {
+    ids[i] = i + 1;
+
+    if (pthread_create(&threads[i], NULL, worker, &ids[i]) != 0) {
+        printf("failed thread create\n");
+        exit(EXIT_FAILURE);
+    }
+}
+
+// Wait for threads to finish
+for (int i = 0; i < N; i++) {
+    if (pthread_join(threads[i], NULL) != 0) {
+        printf("failed thread join\n");
+        exit(EXIT_FAILURE);
+    }
+}
+
+
+PTHREAD FUNCTIONS:
+
+pthread_create()  - Creates a thread.
+pthread_join()    - Waits for a thread to finish.
+pthread_exit()    - Ends the calling thread.
+pthread_self()    - Returns the calling thread's ID.
+
+THREAD FUNCTION FORMAT:
+
+void* function_name(void* arg)
+
+
+3. MUTEX
+----------------------------------------
+
+PURPOSE:
+Protects shared data.
+Only ONE thread can hold the mutex at a time.
+
+DECLARE:
+
+pthread_mutex_t mutex;
+
+INITIALIZE:
+
+if (pthread_mutex_init(&mutex, NULL) != 0) {
+    printf("failed mutex init\n");
+    exit(EXIT_FAILURE);
+}
+
+USE:
+
+if (pthread_mutex_lock(&mutex) != 0) {
+    printf("failed mutex lock\n");
+    exit(EXIT_FAILURE);
+}
+
+// CRITICAL SECTION
+counter++;
+
+if (pthread_mutex_unlock(&mutex) != 0) {
+    printf("failed mutex unlock\n");
+    exit(EXIT_FAILURE);
+}
+
+DESTROY:
+
+if (pthread_mutex_destroy(&mutex) != 0) {
+    printf("failed mutex destroy\n");
+    exit(EXIT_FAILURE);
+}
+
+REMEMBER:
+- Lock before accessing shared data.
+- Unlock after finishing.
+- Other threads wait if the mutex is already locked.
+
+
+4. SPINLOCK
+----------------------------------------
+
+PURPOSE:
+Protects shared data, similar to a mutex.
+Waiting threads continuously check if the lock is available.
+
+DECLARE:
+
+pthread_spinlock_t spinlock;
+
+INITIALIZE:
+
+if (pthread_spin_init(&spinlock, PTHREAD_PROCESS_PRIVATE) != 0) {
+    printf("failed spin init\n");
+    exit(EXIT_FAILURE);
+}
+
+USE:
+
+if (pthread_spin_lock(&spinlock) != 0) {
+    printf("failed spin lock\n");
+    exit(EXIT_FAILURE);
+}
+
+// CRITICAL SECTION
+counter++;
+
+if (pthread_spin_unlock(&spinlock) != 0) {
+    printf("failed spin unlock\n");
+    exit(EXIT_FAILURE);
+}
+
+DESTROY:
+
+if (pthread_spin_destroy(&spinlock) != 0) {
+    printf("failed spin destroy\n");
+    exit(EXIT_FAILURE);
+}
+
+REMEMBER:
+- Similar to a mutex, but waiting threads busy-wait.
+- Best suited for very short critical sections.
+- Can waste CPU time if waiting takes a long time.
+
+
+5. SEMAPHORE
+----------------------------------------
+
+PURPOSE:
+Controls how many threads can access a resource.
+Can also be used to enforce thread execution order.
+
+DECLARE:
+
+sem_t sem;
+
+INITIALIZE:
+
+if (sem_init(&sem, 0, 1) == -1) {
+    printf("failed sem init\n");
+    exit(EXIT_FAILURE);
+}
+
+The general format:
+
+sem_init(&semaphore, 0, INITIAL_VALUE);
+
+INITIAL VALUES:
+
+0 = No thread can pass sem_wait until another thread posts.
+1 = One thread can pass.
+3 = Up to three threads can pass without waiting.
+
+WAIT (P):
+
+if (sem_wait(&sem) == -1) {
+    printf("failed sem wait\n");
+    exit(EXIT_FAILURE);
+}
+
+- Decreases semaphore value by 1.
+- If value is 0, the thread waits.
+
+POST (V):
+
+if (sem_post(&sem) == -1) {
+    printf("failed sem post\n");
+    exit(EXIT_FAILURE);
+}
+
+- Increases semaphore value by 1.
+- Can wake a waiting thread.
+
+DESTROY:
+
+if (sem_destroy(&sem) == -1) {
+    printf("failed sem destroy\n");
+    exit(EXIT_FAILURE);
+}
+
+REMEMBER:
+- sem_wait() = Take / Wait.
+- sem_post() = Release / Signal.
+
+
+6. SEMAPHORE EXAMPLE: A -> B ORDER
+----------------------------------------
+
+DECLARE:
+
+sem_t semA, semB;
+
+INITIALIZE:
+
+sem_init(&semA, 0, 1);
+sem_init(&semB, 0, 0);
+
+THREAD A:
+
+sem_wait(&semA);
+
+printf("A\n");
+
+sem_post(&semB);
+
+THREAD B:
+
+sem_wait(&semB);
+
+printf("B\n");
+
+sem_post(&semA);
+
+RESULT:
+A prints first, then B.
+Posting semA allows the cycle to repeat.
+
+
+7. CRITICAL SECTION
+----------------------------------------
+
+A critical section is the part of the program
+where shared data is accessed or modified.
+
+EXAMPLE:
+
+long long counter = 0;
+
+void* worker(void* arg) {
+
+    for (int i = 0; i < 1000; i++) {
+
+        pthread_mutex_lock(&mutex);
+
+        counter++;
+
+        pthread_mutex_unlock(&mutex);
+    }
+
+    return NULL;
+}
+
+REMEMBER:
+Protect shared data when multiple threads
+may access or modify it simultaneously.
+
+
+8. ERROR HANDLING
+----------------------------------------
+
+PTHREAD FUNCTIONS:
+Check for != 0
+
+pthread_create()
+pthread_join()
+pthread_mutex_init()
+pthread_mutex_lock()
+pthread_mutex_unlock()
+pthread_mutex_destroy()
+pthread_spin_init()
+pthread_spin_lock()
+pthread_spin_unlock()
+pthread_spin_destroy()
+
+EXAMPLE:
+
+if (pthread_mutex_lock(&mutex) != 0) {
+    printf("failed mutex lock\n");
+    exit(EXIT_FAILURE);
+}
+
+
+SEMAPHORE FUNCTIONS:
+Check for == -1
+
+sem_init()
+sem_wait()
+sem_post()
+sem_destroy()
+
+EXAMPLE:
+
+if (sem_wait(&sem) == -1) {
+    printf("failed sem wait\n");
+    exit(EXIT_FAILURE);
+}
+
+
+IMPORTANT DIFFERENCE:
+
+Pthread functions return an error number directly.
+Semaphore functions generally return -1 on failure.
+
+
+9. MUTEX vs SPINLOCK vs SEMAPHORE
+----------------------------------------
+
+MUTEX:
+- Protects shared data.
+- Only one thread can hold it.
+- Waiting threads block.
+- Good for general critical sections.
+
+SPINLOCK:
+- Protects shared data.
+- Only one thread can hold it.
+- Waiting threads continuously check the lock.
+- Good for very short critical sections.
+
+SEMAPHORE:
+- Controls access to resources.
+- Can allow multiple threads simultaneously.
+- Waiting threads block when the value is 0.
+- Useful for resource pools, producer-consumer,
+  and thread ordering.
+
+
+10. PRODUCER-CONSUMER PATTERN
+----------------------------------------
+
+GLOBAL VARIABLES:
+
+#define BUFFER_SIZE 8
+
+int buffer[BUFFER_SIZE];
+int in_pos = 0;
+int out_pos = 0;
+
+sem_t empty_slots;
+sem_t full_slots;
+pthread_mutex_t mutex;
+
+
+INITIALIZE:
+
+sem_init(&empty_slots, 0, BUFFER_SIZE);
+sem_init(&full_slots, 0, 0);
+pthread_mutex_init(&mutex, NULL);
+
+
+PRODUCER:
+
+sem_wait(&empty_slots);
+
+pthread_mutex_lock(&mutex);
+
+buffer[in_pos] = item;
+in_pos = (in_pos + 1) % BUFFER_SIZE;
+
+pthread_mutex_unlock(&mutex);
+
+sem_post(&full_slots);
+
+
+CONSUMER:
+
+sem_wait(&full_slots);
+
+pthread_mutex_lock(&mutex);
+
+int item = buffer[out_pos];
+out_pos = (out_pos + 1) % BUFFER_SIZE;
+
+pthread_mutex_unlock(&mutex);
+
+sem_post(&empty_slots);
+
+
+REMEMBER THE ORDER:
+
+PRODUCER:
+empty -> lock -> write -> unlock -> full
+
+CONSUMER:
+full -> lock -> read -> unlock -> empty
+
+
+WHY BOTH SEMAPHORES AND MUTEX?
+
+Semaphores:
+Track empty spaces and available items.
+
+Mutex:
+Protects the shared buffer and position variables.
+
+
+11. COUNTING SEMAPHORE / RESOURCE POOL
+----------------------------------------
+
+EXAMPLE:
+10 threads competing for 3 printers.
+
+DECLARE:
+
+sem_t printers;
+
+INITIALIZE:
+
+sem_init(&printers, 0, 3);
+
+THREAD:
+
+sem_wait(&printers);
+
+// USE RESOURCE
+printf("Using printer...\n");
+usleep(500000);
+
+sem_post(&printers);
+
+REMEMBER:
+
+sem_wait() = Take a resource.
+sem_post() = Release a resource.
+
+Initial value 1:
+Only one thread can use the resource at a time.
+
+Initial value 3:
+Up to three threads can use it simultaneously.
+
+Initial value too large:
+More threads than available resources may enter.
+
+
+12. CIRCULAR BUFFER
+----------------------------------------
+
+To move to the next buffer position:
+
+in_pos = (in_pos + 1) % BUFFER_SIZE;
+
+out_pos = (out_pos + 1) % BUFFER_SIZE;
+
+EXAMPLE WITH BUFFER_SIZE = 8:
+
+Position 0 -> 1 -> 2 -> 3 -> 4
+-> 5 -> 6 -> 7 -> 0 -> 1 ...
+
+The modulo (%) makes the buffer circular.
+
+
+13. COMPILATION
+----------------------------------------
+
+COMPILE:
+
+gcc program.c -o program -pthread
+
+RUN:
+
+./program
+
+IF USING USLEEP WITH STRICT C11:
+
+gcc -D_DEFAULT_SOURCE -std=c11 program.c -o program -pthread
+
+MEASURE RUNTIME:
+
+time ./program
+
+
+14. IMPORTANT THINGS TO REMEMBER
+----------------------------------------
+
+1. Always initialize synchronization objects
+   before creating threads.
+
+2. Use pthread_create() to start threads.
+
+3. Use pthread_join() to wait for threads.
+
+4. Protect shared variables with a mutex
+   or spinlock when necessary.
+
+5. Use sem_wait() before accessing a resource
+   controlled by a semaphore.
+
+6. Use sem_post() when releasing a resource
+   or signaling another thread.
+
+7. Destroy mutexes, spinlocks, and semaphores
+   after all threads have finished.
+
+8. Compile with -pthread.
+
+9. Never assume threads execute in a specific
+   order unless you synchronize them.
+
+
+15. QUICK LAB CHECKLIST
+----------------------------------------
+
+[ ] Include required header files.
+
+[ ] Declare shared variables.
+
+[ ] Declare pthread_t variables.
+
+[ ] Declare mutexes, spinlocks, or semaphores.
+
+[ ] Initialize synchronization objects.
+
+[ ] Write the thread function.
+
+[ ] Create threads using pthread_create().
+
+[ ] Pass thread arguments correctly.
+
+[ ] Protect shared data.
+
+[ ] Join all threads using pthread_join().
+
+[ ] Destroy synchronization objects.
+
+[ ] Compile using -pthread.
+
+
+========================================
+              END OF CHEAT SHEET
+========================================
+
