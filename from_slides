@@ -1,0 +1,114 @@
+#include <pthread.h>
+pthread_t pthread_self (void);
+#include <pthread.h>
+void pthread_exit (void *retval);
+
+spinlock
+
+int test_and_set(int *location) {
+
+bus_lock();
+int previous = *location;
+*location = 1;
+return previous;
+bus_unlock();
+
+}
+
+int xchg(int *location, int value) {
+
+bus_lock();
+
+int previous= *location;
+
+*location = value;
+
+return previous;
+
+bus_unlock()
+
+}
+
+void acquire(int *lock) { while(true) {
+
+if(xchg(lock, 1) == 0) break;
+
+void release(int *lock) {
+
+locked = 0;
+}
+
+mutex
+
+void lock(int *lock) { while(true) { if(xchg(lock, 1) == 0) break;
+
+else sleep();
+
+➤When unlocking wake up sleeping processes
+
+void unlock(int *lock) {
+
+locked = 0;
+
+wakeup();
+
+Thundering Herd Problem
+
+}
+
+#define MAX COUNT 10 pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER; // Mutex pthread_cond_t condition = PTHREAD_COND_INITIALIZER; // Condition va int count = 0; // Shared variable
+
+pthread_t tid_waiter, tid_signaler; // Create the threads pthread_create(&tid_waiter, NULL, waiter, NULL); pthread_create (&tid_signaler, NULL, signaler, NULL);
+
+// Join the threads pthread_join(tid_waiter, NULL); pthread_join(tid_signaler, NULL); return 0;
+
+
+
+void *waiter(void *arg) {
+
+pthread_mutex_lock(&mutex); // Lock the mutex
+
+while (count < MAX_COUNT) {
+
+}
+
+// Wait for the condition to be met
+
+// Release the mutex and wait for a signal
+
+pthread_cond_wait(&condition, &mutex);
+
+void *signaler(void *arg) { pthread_mutex_lock(&mutex); // L
+
+// Do some work before signaling th for (int i = 0; i < MAX_COUNT; ++i)
+
+count++;
+
+printf("Signaler thread count to
+
+// When the condition is signaled, print count printf("Waiter Thread: Count = %d\n", count);
+
+pthread_mutex_unlock(&mutex); // Unlock the mutex pthread_exit(NULL);
+void *signaler(void *arg) {
+
+pthread_mutex_lock(&mutex); // Lock the mutex
+
+// Do some work before signaling the condition
+
+for (int i = 0; i < MAX_COUNT; ++i) {
+
+}
+
+count++;
+
+printf("Signaler thread count to %d\n", count);
+
+// Signal the condition
+
+pthread_cond_signal(&condition);
+
+pthread_mutex_unlock(&mutex); // Unlock the mutex
+
+pthread_exit(NULL);
+
+
