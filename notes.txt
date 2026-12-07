@@ -556,6 +556,254 @@ time ./program
 
 
 ========================================
+16. CONDITION VARIABLES (PTHREAD COND)
+========================================
+
+PURPOSE:
+Allows a thread to wait until another thread
+signals that something has happened.
+
+Usually used together with a mutex.
+
+DECLARE:
+
+pthread_mutex_t mutex;
+pthread_cond_t cond;
+
+
+INITIALIZE:
+
+if (pthread_mutex_init(&mutex, NULL) != 0) {
+    printf("failed mutex init\n");
+    exit(EXIT_FAILURE);
+}
+
+if (pthread_cond_init(&cond, NULL) != 0) {
+    printf("failed cond init\n");
+    exit(EXIT_FAILURE);
+}
+
+
+WAIT:
+
+pthread_mutex_lock(&mutex);
+
+while (condition_is_false) {
+    if (pthread_cond_wait(&cond, &mutex) != 0) {
+        printf("failed cond wait\n");
+        exit(EXIT_FAILURE);
+    }
+}
+
+// CONDITION IS NOW TRUE
+// Continue working...
+
+pthread_mutex_unlock(&mutex);
+
+
+SIGNAL:
+
+pthread_mutex_lock(&mutex);
+
+// Change shared data so the condition becomes true.
+
+if (pthread_cond_signal(&cond) != 0) {
+    printf("failed cond signal\n");
+    exit(EXIT_FAILURE);
+}
+
+pthread_mutex_unlock(&mutex);
+
+
+BROADCAST:
+
+pthread_mutex_lock(&mutex);
+
+// Change shared data.
+
+if (pthread_cond_broadcast(&cond) != 0) {
+    printf("failed cond broadcast\n");
+    exit(EXIT_FAILURE);
+}
+
+pthread_mutex_unlock(&mutex);
+
+
+DESTROY:
+
+if (pthread_cond_destroy(&cond) != 0) {
+    printf("failed cond destroy\n");
+    exit(EXIT_FAILURE);
+}
+
+if (pthread_mutex_destroy(&mutex) != 0) {
+    printf("failed mutex destroy\n");
+    exit(EXIT_FAILURE);
+}
+
+
+IMPORTANT FUNCTIONS:
+
+pthread_cond_init()
+    Initializes a condition variable.
+
+pthread_cond_wait()
+    Makes the current thread wait.
+    Releases the mutex while waiting.
+    Locks the mutex again before returning.
+
+pthread_cond_signal()
+    Wakes up one waiting thread.
+
+pthread_cond_broadcast()
+    Wakes up all waiting threads.
+
+pthread_cond_destroy()
+    Destroys the condition variable.
+
+
+17. CONDITION VARIABLE EXAMPLE
+----------------------------------------
+
+SCENARIO:
+A consumer must wait until a producer
+places an item in a shared variable.
+
+GLOBAL VARIABLES:
+
+pthread_mutex_t mutex;
+pthread_cond_t cond;
+
+int item_available = 0;
+int item;
+
+
+PRODUCER THREAD:
+
+void* producer(void* arg) {
+
+    pthread_mutex_lock(&mutex);
+
+    item = 42;
+    item_available = 1;
+
+    pthread_cond_signal(&cond);
+
+    pthread_mutex_unlock(&mutex);
+
+    return NULL;
+}
+
+
+CONSUMER THREAD:
+
+void* consumer(void* arg) {
+
+    pthread_mutex_lock(&mutex);
+
+    while (item_available == 0) {
+        pthread_cond_wait(&cond, &mutex);
+    }
+
+    printf("Consumed: %d\n", item);
+
+    item_available = 0;
+
+    pthread_mutex_unlock(&mutex);
+
+    return NULL;
+}
+
+
+HOW IT WORKS:
+
+1. Consumer locks the mutex.
+
+2. Consumer checks item_available.
+
+3. If it is 0, consumer calls
+   pthread_cond_wait().
+
+4. The wait function releases the mutex
+   and puts the consumer to sleep.
+
+5. Producer locks the mutex and places an item.
+
+6. Producer signals the condition variable.
+
+7. Consumer wakes up and reacquires the mutex.
+
+8. Consumer checks the condition again.
+
+9. Consumer reads the item and unlocks the mutex.
+
+
+18. IMPORTANT RULES FOR CONDITION VARIABLES
+----------------------------------------
+
+1. Always use a mutex with a condition variable
+   to protect the shared condition/data.
+
+2. Use while(), NOT if(), around
+   pthread_cond_wait().
+
+   CORRECT:
+   while (condition_is_false) {
+       pthread_cond_wait(&cond, &mutex);
+   }
+
+   NOT RECOMMENDED:
+   if (condition_is_false) {
+       pthread_cond_wait(&cond, &mutex);
+   }
+
+   WHY?
+   A thread can wake up without the condition
+   actually being true. It must check again.
+
+3. pthread_cond_wait() automatically:
+   - Releases the mutex while waiting.
+   - Waits for a signal or broadcast.
+   - Locks the mutex again before returning.
+
+4. Signal after changing the shared condition,
+   while holding the mutex.
+
+5. Signal wakes one waiting thread.
+   Broadcast wakes all waiting threads.
+
+
+19. CONDITION VARIABLE vs SEMAPHORE
+----------------------------------------
+
+CONDITION VARIABLE:
+- Used to wait for a condition to become true.
+- Works together with a mutex.
+- Signal wakes a waiting thread.
+- A signal is not stored if nobody is waiting.
+
+SEMAPHORE:
+- Maintains an internal counter.
+- sem_post() increases the counter.
+- sem_wait() decreases the counter.
+- A post can be remembered even if nobody
+  is currently waiting.
+
+EASY WAY TO REMEMBER:
+
+Mutex:
+Protects shared data.
+
+Spinlock:
+Protects shared data using busy-waiting.
+
+Semaphore:
+Counts available resources or signals.
+
+Condition variable:
+Lets threads sleep until a condition is true.
+
+========================================
               END OF CHEAT SHEET
 ========================================
 
